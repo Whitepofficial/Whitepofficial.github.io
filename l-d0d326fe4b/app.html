@@ -173,7 +173,7 @@ body.vboard #board{display:block}
 <section id="board" aria-live="polite"></section>
 <div class="toast" id="toast"></div>
 <script>
-const ALL=__DATA__;ALL.forEach(l=>{if(!l.st||l.st==='Nuovo')l.st='Da chiamare'});const LEADS=ALL.filter(l=>!l.hide);
+const ALL=__DATA__;ALL.forEach(l=>{if(!l.hide&&(!l.st||l.st==='Nuovo'||l.st==='Da chiamare'))l.st=l.w==='ultime 24h'?'Nuovo':'Da chiamare'});const LEADS=ALL.filter(l=>!l.hide);
 const SYNC=__SYNC__;
 const KEY='lead-crm-mattia-v1';
 let store={};try{store=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
@@ -296,19 +296,20 @@ const BUCKETS=[
  {k:'Non risponde',c:'var(--old)',h:'Chiamati ma non hanno risposto'},
  {k:'Non interessato',c:'var(--muted)',h:'Hanno detto di no'},
  {k:'Numero falso',c:'var(--alert)',h:'Numero sbagliato o inesistente'},
+ {k:'Nuovo',c:'var(--focus)',h:'Arrivati da meno di 24 ore, da chiamare subito'},
  {k:'Da chiamare',c:'var(--ink)',h:'Ancora da chiamare, in ordine di priorità'}];
 const fmtWhen=w=>{if(!w)return'';const d=new Date(w);return isNaN(d)?w:d.toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
 const SHEETB={'Da richiamare':'Da richiamare','Non risponde':'Non risponde','Numero falso':'Numero falso'};
-function bucketOf(l){const s=store[l.id];return s&&s.out?s.out:l.pipe||SHEETB[l.st]||'Da chiamare'}
+function bucketOf(l){const s=store[l.id];return s&&s.out?s.out:l.pipe||SHEETB[l.st]||(l.st==='Nuovo'?'Nuovo':'Da chiamare')}
 function renderBoard(){
   const g={};BUCKETS.forEach(b=>g[b.k]=[]);
   ALL.forEach(l=>{const k=bucketOf(l);(g[k]||g['Da chiamare']).push(l)});
   ['Call fissata','Da richiamare'].forEach(k=>g[k].sort((a,b)=>(((store[a.id]||{}).when||'9')>((store[b.id]||{}).when||'9')?1:-1)));
-  const called=ALL.length-g['Da chiamare'].length;
-  $('#board').innerHTML=`<div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Da chiamare'].length}</b>ancora da chiamare</span></div>
+  const todo=g['Nuovo'].length+g['Da chiamare'].length;const called=ALL.length-todo;
+  $('#board').innerHTML=`<div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Nuovo'].length}</b>nuovi (24h)</span><span><b>${todo}</b>ancora da chiamare</span></div>
   <div class="bgrid">${BUCKETS.map(b=>{const L=g[b.k];const max=b.k==='Da chiamare'?25:500;
     return `<div class="bcol" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div><div class="bhint">${b.h}</div>
-    ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[s.when?fmtWhen(s.when):(l.pw||''),s.note||(l.hide?l.note:'')||'',b.k==='Da chiamare'?fmtTel(l.tel)+' · '+l.w:'',l.hide&&!s.note&&!l.note?fmtTel(l.tel):''].filter(Boolean).join(' · ');
+    ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[s.when?fmtWhen(s.when):(l.pw||''),s.note||(l.hide?l.note:'')||'',(b.k==='Da chiamare'||b.k==='Nuovo')?fmtTel(l.tel)+' · '+l.w:'',l.hide&&!s.note&&!l.note?fmtTel(l.tel):''].filter(Boolean).join(' · ');
       return `<li><button data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nel CRM</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div>`;
 }
 function setView(v){document.body.classList.toggle('vboard',v==='board');document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='board')renderBoard();try{localStorage.setItem(KEY+'-view',v)}catch(e){}window.scrollTo(0,0)}
