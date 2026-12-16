@@ -173,7 +173,7 @@ body.vboard #board{display:block}
 <section id="board" aria-live="polite"></section>
 <div class="toast" id="toast"></div>
 <script>
-const ALL=__DATA__;const LEADS=ALL.filter(l=>!l.hide);
+const ALL=__DATA__;ALL.forEach(l=>{if(!l.st||l.st==='Nuovo')l.st='Da chiamare'});const LEADS=ALL.filter(l=>!l.hide);
 const SYNC=__SYNC__;
 const KEY='lead-crm-mattia-v1';
 let store={};try{store=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
@@ -205,7 +205,7 @@ function renderList(){
   if(!v.length){list.innerHTML='<p class="empty" style="padding:24px">'+(filter==='done'?'Nessun lead gestito: segna un esito dalla scheda e lo trovi qui.':'Nessun lead con questi filtri.')+'</p>';return v}
   list.innerHTML=v.map((l,i)=>{const s=store[l.id];return `<button class="row" data-id="${l.id}" aria-current="${sel===l.id}">
     <span class="rank">${i+1}</span>
-    <span><div class="rn">${esc(l.n)}</div><div class="rmeta"><span class="w w${wIdx(l)}">${esc(l.w)}</span>${s&&s.out?`<span class="done-tag">${esc(s.out)}</span>`:(l.st!=='Nuovo'?`<span class="${l.st==='Non risponde'?'stx':''}">${esc(l.st.toLowerCase())}</span>`:'')}</div></span>
+    <span><div class="rn">${esc(l.n)}</div><div class="rmeta"><span class="w w${wIdx(l)}">${esc(l.w)}</span>${s&&s.out?`<span class="done-tag">${esc(s.out)}</span>`:`<span class="${l.st==='Non risponde'?'stx':''}">${esc(l.st.toLowerCase())}</span>`}</div></span>
     <span class="tot">${l.tot}</span></button>`}).join('');
   return v;
 }
