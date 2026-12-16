@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Chi chiamare adesso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F3F5F4;--surface:#fff;--ink:#172033;--muted:#7A8392;--line:#DCE1E5;--err:#B4232F;--display:'Bricolage Grotesque',system-ui,sans-serif;--body:'Public Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#10151F;--surface:#181F2C;--ink:#E7EBF1;--muted:#8691A1;--line:#2A3344;--err:#F07983}}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
+main{min-height:100%;display:grid;place-items:center;padding:24px}
+form{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px}
+h1{font:700 28px/1.1 var(--display);margin:0 0 6px;letter-spacing:-.01em}
+p{color:var(--muted);margin:0 0 20px;font-size:14px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+input{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.rem{display:flex;gap:8px;align-items:center;margin:14px 0 18px;font-size:14px;color:var(--muted)}
+.rem input{width:auto}
+button{width:100%;font:600 15px var(--body);background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:12px;cursor:pointer}
+button[disabled]{opacity:.6;cursor:wait}
+.err{color:var(--err);font-size:14px;min-height:21px;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+<form id="f" autocomplete="on">
+  <h1>Chi chiamare adesso</h1>
+  <p>Dashboard privata. Inserisci la password per aprirla.</p>
+  <label for="pw">Password</label>
+  <input id="pw" type="password" autocomplete="current-password" required>
+  <label class="rem"><input id="keep" type="checkbox" checked> Ricordala su questo dispositivo</label>
+  <button id="go">Apri</button>
+  <div class="err" id="err" role="alert"></div>
+</form>
+</main>
+<script>
+const K='lead-dash-pw',b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function open_(pw,quiet){
+  const go=document.getElementById('go'),err=document.getElementById('err');
+  go.disabled=true;go.textContent='Apro…';err.textContent='';
+  try{
+    const r=await fetch('data.enc?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw new Error('net');
+    const d=await r.json();
+    const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(d.s),iterations:d.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+    let plain;
+    try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(d.i)},key,b64(d.c))}catch(e){throw new Error('pw')}
+    const P=JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+    const tr=await fetch('app.html?t='+Date.now(),{cache:'no-store'});if(!tr.ok)throw new Error('net');
+    const html=(await tr.text()).replace('__DATA__',()=>P.d.replace(/<\//g,'<\\/')).replace('__DATE__',()=>P.t).replace('__SYNC__',()=>'{"url":""}').replace('__STATS__',()=>P.s);
+    if(document.getElementById('keep').checked)try{localStorage.setItem(K,pw)}catch(e){}
+    document.open();document.write(html);document.close();
+  }catch(e){
+    if(e.message==='pw'){try{localStorage.removeItem(K)}catch(_){}if(!quiet)err.textContent='Password sbagliata.'}
+    else err.textContent='Non riesco a caricare i dati. Controlla la connessione e riprova.';
+    go.disabled=false;go.textContent='Apri';
+  }
+}
+document.getElementById('f').onsubmit=e=>{e.preventDefault();open_(document.getElementById('pw').value.trim())};
+let saved=null;try{saved=localStorage.getItem(K)}catch(e){}
+if(saved)open_(saved,true);
+</script>
+</body>
+</html>
