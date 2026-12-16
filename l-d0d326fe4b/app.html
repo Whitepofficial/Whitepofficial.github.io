@@ -80,6 +80,8 @@ dd{margin:2px 0 0;max-width:62ch}
 .out:hover{border-color:var(--oc)}
 .out[aria-pressed=true]{background:var(--oc);color:var(--surface);border-color:var(--oc);font-weight:600;box-shadow:0 0 0 3px color-mix(in srgb,var(--oc) 25%,transparent)}
 .out[aria-pressed=true]::before{content:"✓ "}
+#save{--oc:var(--ink);transition:background .15s,box-shadow .15s}#save.btn.primary{background:var(--oc);border-color:var(--oc);color:var(--surface)}
+#save.ok{box-shadow:0 0 0 4px color-mix(in srgb,var(--oc) 30%,transparent)}#save.ok::before{content:"✓ "}
 label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
 .crm input,.crm textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg)}
 .crm textarea{min-height:90px;resize:vertical}
@@ -176,6 +178,7 @@ const SYNC=__SYNC__;
 const KEY='lead-crm-mattia-v1';
 let store={};try{store=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+const OCOL={'Call fissata':'var(--fresh)','Da richiamare':'var(--warm)','Non risponde':'var(--old)','Non interessato':'var(--muted)','Numero falso':'var(--alert)'};
 const OUTS=["Call fissata","Da richiamare","Non risponde","Non interessato","Numero falso"];
 const wIdx=l=>l.w==='ultime 24h'?0:l.w==='24-48h'?1:2;
 let filter='all',sel=null,term='';
@@ -258,7 +261,8 @@ function renderPanel(){
   $('#back').onclick=()=>{document.body.classList.remove('detail');window.scrollTo(0,0)};
   $('#next').onclick=()=>go(1);
   let pick=s.out||'';
-  p.querySelectorAll('.out').forEach(b=>b.onclick=()=>{pick=pick===b.dataset.o?'':b.dataset.o;p.querySelectorAll('.out').forEach(x=>x.setAttribute('aria-pressed',x.dataset.o===pick))});
+  const paint=()=>{const sb=$('#save');sb.style.setProperty('--oc',OCOL[pick]||'var(--ink)');sb.classList.remove('ok');sb.textContent=pick?'Salva esito: '+pick:'Salva esito'};paint();
+  p.querySelectorAll('.out').forEach(b=>b.onclick=()=>{pick=pick===b.dataset.o?'':b.dataset.o;p.querySelectorAll('.out').forEach(x=>x.setAttribute('aria-pressed',x.dataset.o===pick));paint()});
   $('#save').onclick=()=>{
     store[l.id]={out:pick,when:$('#when').value,note:$('#note').value.trim(),at:new Date().toISOString()};
     if(!pick&&!store[l.id].note&&!store[l.id].when)delete store[l.id];
@@ -267,7 +271,8 @@ function renderPanel(){
       .withFailureHandler(e=>toast('Foglio non aggiornato: '+e.message)).saveOutcome({tel:l.tel,stato:pick,when:store[lid]?store[lid].when:'',note:store[lid]?store[lid].note:''});}
     else if(SYNC.url){const body=JSON.stringify({token:SYNC.token,tel:l.tel,nome:l.n,stato:pick,when:store[l.id]?store[l.id].when:'',note:store[l.id]?store[l.id].note:''});
       fetch(SYNC.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()).then(j=>toast(j.ok?'Scritto anche nel foglio':'Foglio non aggiornato: '+j.err)).catch(()=>fetch(SYNC.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(()=>toast('Inviato al foglio')).catch(()=>toast('Foglio non raggiungibile: esito salvato solo qui')));}
-    if(pick&&filter!=='done'){const nv=visible();const nxt=nv.find(x=>x.id!==l.id);renderList();sel=nxt?nxt.id:null;refresh()}else refresh();
+    const sb=$('#save');sb.classList.add('ok');sb.textContent=pick?'Salvato: '+pick:'Salvato';sb.disabled=true;
+    setTimeout(()=>{if(pick&&filter!=='done'){const nv=visible();const nxt=nv.find(x=>x.id!==l.id);renderList();sel=nxt?nxt.id:null;refresh()}else refresh()},900);
   };
   const u=$('#undo');if(u)u.onclick=()=>{if(store[l.id])store[l.id].out='';save();toast('Rimesso in coda');refresh()};
 }
