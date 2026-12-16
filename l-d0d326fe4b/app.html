@@ -146,7 +146,7 @@ body.vboard #board{display:block}
   <div>
     <h1>MVQP SALES</h1>
     <div class="sub">Lead del quiz in ordine di priorità: risposte al quiz più recenza · dati del __DATE__</div>
-    <div class="views" role="group" aria-label="Vista"><button data-v="queue" aria-pressed="true">Coda chiamate</button><button data-v="board" aria-pressed="false">Contenitori</button></div>
+    <div class="views" role="group" aria-label="Vista"><button data-v="queue" aria-pressed="true">CRM</button><button data-v="board" aria-pressed="false">Pipeline</button></div>
   </div>
   <div class="tools">
     <div class="tabs" role="group" aria-label="Filtra">
@@ -168,7 +168,7 @@ body.vboard #board{display:block}
 <section id="board" aria-live="polite"></section>
 <div class="toast" id="toast"></div>
 <script>
-const LEADS=__DATA__;
+const ALL=__DATA__;const LEADS=ALL.filter(l=>!l.hide);
 const SYNC=__SYNC__;
 const KEY='lead-crm-mattia-v1';
 let store={};try{store=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
@@ -290,21 +290,22 @@ const BUCKETS=[
  {k:'Numero falso',c:'var(--alert)',h:'Numero sbagliato o inesistente'},
  {k:'Da chiamare',c:'var(--ink)',h:'Ancora da chiamare, in ordine di priorità'}];
 const fmtWhen=w=>{if(!w)return'';const d=new Date(w);return isNaN(d)?w:d.toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
-function bucketOf(l){const s=store[l.id];return s&&s.out?s.out:'Da chiamare'}
+const SHEETB={'Da richiamare':'Da richiamare','Non risponde':'Non risponde','Numero falso':'Numero falso'};
+function bucketOf(l){const s=store[l.id];return s&&s.out?s.out:l.pipe||SHEETB[l.st]||'Da chiamare'}
 function renderBoard(){
   const g={};BUCKETS.forEach(b=>g[b.k]=[]);
-  LEADS.forEach(l=>{const k=bucketOf(l);(g[k]||g['Da chiamare']).push(l)});
-  ['Call fissata','Da richiamare'].forEach(k=>g[k].sort((a,b)=>((store[a.id].when||'9')>(store[b.id].when||'9')?1:-1)));
-  const called=LEADS.length-g['Da chiamare'].length;
+  ALL.forEach(l=>{const k=bucketOf(l);(g[k]||g['Da chiamare']).push(l)});
+  ['Call fissata','Da richiamare'].forEach(k=>g[k].sort((a,b)=>(((store[a.id]||{}).when||'9')>((store[b.id]||{}).when||'9')?1:-1)));
+  const called=ALL.length-g['Da chiamare'].length;
   $('#board').innerHTML=`<div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Da chiamare'].length}</b>ancora da chiamare</span></div>
   <div class="bgrid">${BUCKETS.map(b=>{const L=g[b.k];const max=b.k==='Da chiamare'?25:500;
     return `<div class="bcol" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div><div class="bhint">${b.h}</div>
-    ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[s.when?fmtWhen(s.when):'',s.note||'',!s.out?fmtTel(l.tel)+' · '+l.w:''].filter(Boolean).join(' · ');
-      return `<li><button data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nella coda chiamate</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div>`;
+    ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[s.when?fmtWhen(s.when):(l.pw||''),s.note||(l.hide?l.note:'')||'',b.k==='Da chiamare'?fmtTel(l.tel)+' · '+l.w:'',l.hide&&!s.note&&!l.note?fmtTel(l.tel):''].filter(Boolean).join(' · ');
+      return `<li><button data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nel CRM</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div>`;
 }
 function setView(v){document.body.classList.toggle('vboard',v==='board');document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='board')renderBoard();try{localStorage.setItem(KEY+'-view',v)}catch(e){}window.scrollTo(0,0)}
 document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
-$('#board').addEventListener('click',e=>{const r=e.target.closest('button[data-id]');if(!r)return;const l=LEADS.find(x=>x.id===r.dataset.id);if(!l)return;
+$('#board').addEventListener('click',e=>{const r=e.target.closest('button[data-id]');if(!r)return;const l=LEADS.find(x=>x.id===r.dataset.id);if(!l){const h=ALL.find(x=>x.id===r.dataset.id);if(h)toast(h.n+': '+(h.tel?fmtTel(h.tel):h.mail||'')+(h.pipe?' · '+h.st:''));return}
   filter=isDone(l)?'done':'all';term='';$('#q').value='';document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===filter));
   sel=l.id;setView('queue');document.body.classList.add('detail');refresh()});
 sel=visible()[0]?.id||null;refresh();
