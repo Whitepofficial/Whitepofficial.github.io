@@ -97,6 +97,27 @@ label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
   .grid{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.views{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;margin-top:10px}
+.views button{border:0;background:transparent;border-radius:7px;padding:6px 14px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--soft)}
+.views button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+body.vboard main,body.vboard .tabs,body.vboard #q,body.vboard .nums{display:none!important}
+#board{display:none;padding:22px clamp(16px,3vw,32px) 48px}
+body.vboard #board{display:block}
+.bsum{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--soft);font-size:14px;margin:0 0 18px}
+.bsum b{color:var(--ink);font:700 18px var(--display);margin-right:4px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:14px;align-items:start}
+.bcol{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:12px;overflow:hidden}
+.bhead{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px 10px}
+.bhead h3{margin:0;font:700 16px var(--display)}
+.bhead .bn{font:700 30px/1 var(--display);color:var(--c)}
+.bhint{padding:0 16px 10px;font-size:12.5px;color:var(--muted)}
+.blist{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto;border-top:1px solid var(--line)}
+.blist button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 16px;cursor:pointer}
+.blist button:hover{background:var(--bg)}
+.blist .bnm{font-weight:600;font-size:14px}
+.blist .bmt{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bempty{padding:12px 16px;color:var(--muted);font-size:13px}
+.bmore{padding:9px 16px;font-size:12.5px;color:var(--muted)}
 .nums{border-bottom:1px solid var(--line);background:var(--surface)}
 .nums>summary{padding:10px 24px;cursor:pointer;font-weight:600;font-size:14px;color:var(--soft);list-style:none;display:flex;gap:8px;align-items:center}
 .nums>summary::before{content:"▸";transition:transform .15s}.nums[open]>summary::before{transform:rotate(90deg)}
@@ -125,6 +146,7 @@ label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
   <div>
     <h1>MVQP SALES</h1>
     <div class="sub">Lead del quiz in ordine di priorità: risposte al quiz più recenza · dati del __DATE__</div>
+    <div class="views" role="group" aria-label="Vista"><button data-v="queue" aria-pressed="true">Coda chiamate</button><button data-v="board" aria-pressed="false">Contenitori</button></div>
   </div>
   <div class="tools">
     <div class="tabs" role="group" aria-label="Filtra">
@@ -143,6 +165,7 @@ label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
   <nav id="list" aria-label="Coda di chiamata"></nav>
   <section id="panel" aria-live="polite"></section>
 </main>
+<section id="board" aria-live="polite"></section>
 <div class="toast" id="toast"></div>
 <script>
 const LEADS=__DATA__;
@@ -258,7 +281,34 @@ $('#export').onclick=()=>{
   (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast(rows.length+' esiti copiati: incollali nel foglio'),()=>{prompt('Copia questo testo',txt)});
 };
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(e.key==='j'||e.key==='ArrowDown'){e.preventDefault();go(1)}if(e.key==='k'||e.key==='ArrowUp'){e.preventDefault();go(-1)}});
+
+const BUCKETS=[
+ {k:'Call fissata',c:'var(--fresh)',h:'Hanno fissato la call'},
+ {k:'Da richiamare',c:'var(--warm)',h:'Da risentire, con la data se l\'hai segnata'},
+ {k:'Non risponde',c:'var(--old)',h:'Chiamati ma non hanno risposto'},
+ {k:'Non interessato',c:'var(--muted)',h:'Hanno detto di no'},
+ {k:'Numero falso',c:'var(--alert)',h:'Numero sbagliato o inesistente'},
+ {k:'Da chiamare',c:'var(--ink)',h:'Ancora da chiamare, in ordine di priorità'}];
+const fmtWhen=w=>{if(!w)return'';const d=new Date(w);return isNaN(d)?w:d.toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
+function bucketOf(l){const s=store[l.id];return s&&s.out?s.out:'Da chiamare'}
+function renderBoard(){
+  const g={};BUCKETS.forEach(b=>g[b.k]=[]);
+  LEADS.forEach(l=>{const k=bucketOf(l);(g[k]||g['Da chiamare']).push(l)});
+  ['Call fissata','Da richiamare'].forEach(k=>g[k].sort((a,b)=>((store[a.id].when||'9')>(store[b.id].when||'9')?1:-1)));
+  const called=LEADS.length-g['Da chiamare'].length;
+  $('#board').innerHTML=`<div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Da chiamare'].length}</b>ancora da chiamare</span></div>
+  <div class="bgrid">${BUCKETS.map(b=>{const L=g[b.k];const max=b.k==='Da chiamare'?25:500;
+    return `<div class="bcol" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div><div class="bhint">${b.h}</div>
+    ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[s.when?fmtWhen(s.when):'',s.note||'',!s.out?fmtTel(l.tel)+' · '+l.w:''].filter(Boolean).join(' · ');
+      return `<li><button data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nella coda chiamate</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div>`;
+}
+function setView(v){document.body.classList.toggle('vboard',v==='board');document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='board')renderBoard();try{localStorage.setItem(KEY+'-view',v)}catch(e){}window.scrollTo(0,0)}
+document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+$('#board').addEventListener('click',e=>{const r=e.target.closest('button[data-id]');if(!r)return;const l=LEADS.find(x=>x.id===r.dataset.id);if(!l)return;
+  filter=isDone(l)?'done':'all';term='';$('#q').value='';document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===filter));
+  sel=l.id;setView('queue');document.body.classList.add('detail');refresh()});
 sel=visible()[0]?.id||null;refresh();
+try{if(localStorage.getItem(KEY+'-view')==='board')setView('board')}catch(e){}
 </script>
 </body>
 </html>
