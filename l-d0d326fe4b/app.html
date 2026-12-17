@@ -153,6 +153,7 @@ body.vboard #board{display:block}
 .blist li.dragging{opacity:.4}
 .bcol.over{outline:2px dashed var(--c);outline-offset:-2px;background:color-mix(in srgb,var(--c) 7%,var(--surface))}
 .bcol .blist:empty{min-height:40px}
+.blist li.bpast .bnm{color:var(--muted)}.btag{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:4px;white-space:nowrap}
 @media (max-width:860px){#dlg{width:100vw;max-height:100vh;height:100vh;border-radius:0}}
 @media (max-width:860px){.nums>summary,.nbody{padding-left:16px;padding-right:16px}.days{gap:3px}}
 </style>
@@ -336,12 +337,14 @@ function renderBoard(){
   const g={};BUCKETS.forEach(b=>g[b.k]=[]);
   ALL.forEach(l=>{const k=bucketOf(l);(g[k]||g['Da chiamare']).push(l)});
   ['Call fissata','Da richiamare'].forEach(k=>g[k].sort((a,b)=>(((store[a.id]||{}).when||'9')>((store[b.id]||{}).when||'9')?1:-1)));
+  const VEND=['Sales test fatto','In trattativa','Vinta','Persa','Non presentato'];const past=VEND.flatMap(k=>g[k]);const cfNow=g['Call fissata'].length;g['Call fissata']=g['Call fissata'].concat(past);
   const todo=g['Nuovo'].length+g['Da chiamare'].length;const called=ALL.length-todo;
-  $('#board').innerHTML=`<div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate</span><span><b>${g['Sales test fatto'].length}</b>sales test fatti</span><span><b>${g['In trattativa'].length}</b>in trattativa</span><span><b>${g['Vinta'].length}</b>vinte</span><span><b>${g['Persa'].length}</b>perse</span><span><b>${g['Non presentato'].length}</b>non presentati</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Nuovo'].length}</b>nuovi (24h)</span><span><b>${todo}</b>ancora da chiamare</span></div>
+  $('#board').innerHTML=`<div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate in totale</span><span><b>${cfNow}</b>call in attesa</span><span><b>${g['Sales test fatto'].length}</b>sales test fatti</span><span><b>${g['In trattativa'].length}</b>in trattativa</span><span><b>${g['Vinta'].length}</b>vinte</span><span><b>${g['Persa'].length}</b>perse</span><span><b>${g['Non presentato'].length}</b>non presentati</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Nuovo'].length}</b>nuovi (24h)</span><span><b>${todo}</b>ancora da chiamare</span></div>
   ${[['s','Pipeline setting','Dal primo contatto alla call fissata'],['v','Pipeline vendita','Dalla call fissata alla chiusura']].map(([gk,gt,gh])=>`<section class="bsec"><h2 class="btitle">${gt} <span>${gh}</span></h2><div class="bgrid">${BUCKETS.filter(b=>b.g.includes(gk)).sort((a,b)=>gk==='s'?(a.k==='Call fissata')-(b.k==='Call fissata'):0).map(b=>{const L=g[b.k];const max=b.k==='Da chiamare'?25:500;
-    return `<div class="bcol" data-k="${b.k}" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div><div class="bhint">${b.h}</div>
+    return `<div class="bcol" data-k="${b.k}" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div><div class="bhint">${b.k==='Call fissata'?`${cfNow} in attesa · ${past.length} già passate in vendita`:b.h}</div>
     ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[s.when?fmtWhen(s.when):(l.pw||''),s.note||(l.hide?l.note:'')||'',(b.k==='Da chiamare'||b.k==='Nuovo')?fmtTel(l.tel)+' · '+l.w:'',l.hide&&!s.note&&!l.note?fmtTel(l.tel):''].filter(Boolean).join(' · ');
-      return `<li><button draggable="true" data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nel CRM</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div></section>`).join('')}`;
+      const cur=b.k==='Call fissata'?bucketOf(l):'';const was=cur&&cur!=='Call fissata';
+      return `<li${was?' class="bpast"':''}><button draggable="true" data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}${was?` <span class="btag">→ ${esc(cur)}</span>`:''}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nel CRM</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div></section>`).join('')}`;
 }
 function setView(v){document.body.classList.toggle('vboard',v==='board');document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='board')renderBoard();try{localStorage.setItem(KEY+'-view',v)}catch(e){}window.scrollTo(0,0)}
 document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
