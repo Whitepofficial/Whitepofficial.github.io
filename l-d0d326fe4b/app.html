@@ -110,13 +110,13 @@ body.vboard main,body.vboard .tabs,body.vboard #q,body.vboard .nums{display:none
 body.vboard #board{display:block}
 .bsum{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--soft);font-size:14px;margin:0 0 18px}
 .bsum b{color:var(--ink);font:700 18px var(--display);margin-right:4px}
-.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:14px;align-items:start}
+.bgrid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:12px;align-items:start;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity}.bcol{scroll-snap-align:start}
 .bcol{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:12px;overflow:hidden}
 .bhead{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px 10px}
 .bhead h3{margin:0;font:700 16px var(--display)}
 .bhead .bn{font:700 30px/1 var(--display);color:var(--c)}
 .bhint{padding:0 16px 10px;font-size:12.5px;color:var(--muted)}
-.blist{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto;border-top:1px solid var(--line)}
+.blist{list-style:none;margin:0;padding:0;max-height:calc(100vh - 290px);min-height:60px;overflow:auto;border-top:1px solid var(--line)}
 .blist button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 16px;cursor:pointer}
 .blist button:hover{background:var(--bg)}
 .blist .bnm{font-weight:600;font-size:14px}
