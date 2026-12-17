@@ -111,12 +111,13 @@ body.vboard #board{display:block}
 .bsum{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--soft);font-size:14px;margin:0 0 18px}
 .bsum b{color:var(--ink);font:700 18px var(--display);margin-right:4px}
 .bgrid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:12px;align-items:start;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity}.bcol{scroll-snap-align:start}
+.bsec{margin:0 0 26px}.btitle{font:700 20px var(--display);margin:0 0 10px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.btitle span{font:400 13px var(--body);color:var(--muted)}
 .bcol{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:12px;overflow:hidden}
 .bhead{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px 10px}
 .bhead h3{margin:0;font:700 16px var(--display)}
 .bhead .bn{font:700 30px/1 var(--display);color:var(--c)}
 .bhint{padding:0 16px 10px;font-size:12.5px;color:var(--muted)}
-.blist{list-style:none;margin:0;padding:0;max-height:calc(100vh - 290px);min-height:60px;overflow:auto;border-top:1px solid var(--line)}
+.blist{list-style:none;margin:0;padding:0;max-height:60vh;min-height:60px;overflow:auto;border-top:1px solid var(--line)}
 .blist button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 16px;cursor:pointer}
 .blist button:hover{background:var(--bg)}
 .blist .bnm{font-weight:600;font-size:14px}
@@ -315,16 +316,16 @@ function moveLead(id,k){const l=ALL.find(x=>x.id===id);if(!l)return;const s=stor
   if(!out&&!store[id].note&&!store[id].when)delete store[id];
   save();toast(l.n+' → '+k);pushSheet(l);renderBoard();counts()}
 const BUCKETS=[
- {k:'Call fissata',c:'var(--fresh)',h:'Hanno fissato la call'},
- {k:'Non presentato',c:'var(--noshow)',h:'Avevano la call ma non si sono presentati'},
- {k:'Vinta',c:'var(--win)',h:'Call fatta e chiusa: sono clienti'},
- {k:'Persa',c:'var(--lost)',h:'Call fatta ma non hanno comprato'},
- {k:'Da richiamare',c:'var(--warm)',h:'Da risentire, con la data se l\'hai segnata'},
- {k:'Non risponde',c:'var(--old)',h:'Chiamati ma non hanno risposto'},
- {k:'Non interessato',c:'var(--muted)',h:'Hanno detto di no'},
- {k:'Numero falso',c:'var(--alert)',h:'Numero sbagliato o inesistente'},
- {k:'Nuovo',c:'var(--focus)',h:'Arrivati da meno di 24 ore, da chiamare subito'},
- {k:'Da chiamare',c:'var(--ink)',h:'Ancora da chiamare, in ordine di priorità'}];
+ {k:'Call fissata',g:'v',c:'var(--fresh)',h:'Hanno fissato la call'},
+ {k:'Non presentato',g:'v',c:'var(--noshow)',h:'Avevano la call ma non si sono presentati'},
+ {k:'Vinta',g:'v',c:'var(--win)',h:'Call fatta e chiusa: sono clienti'},
+ {k:'Persa',g:'v',c:'var(--lost)',h:'Call fatta ma non hanno comprato'},
+ {k:'Da richiamare',g:'s',c:'var(--warm)',h:'Da risentire, con la data se l\'hai segnata'},
+ {k:'Non risponde',g:'s',c:'var(--old)',h:'Chiamati ma non hanno risposto'},
+ {k:'Non interessato',g:'s',c:'var(--muted)',h:'Hanno detto di no'},
+ {k:'Numero falso',g:'s',c:'var(--alert)',h:'Numero sbagliato o inesistente'},
+ {k:'Nuovo',g:'s',c:'var(--focus)',h:'Arrivati da meno di 24 ore, da chiamare subito'},
+ {k:'Da chiamare',g:'s',c:'var(--ink)',h:'Ancora da chiamare, in ordine di priorità'}];
 const fmtWhen=w=>{if(!w)return'';const d=new Date(w);return isNaN(d)?w:d.toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
 const SHEETB={'Non presentato':'Non presentato','Vinta':'Vinta','Persa':'Persa','Da richiamare':'Da richiamare','Non risponde':'Non risponde','Numero falso':'Numero falso'};
 function bucketOf(l){const s=store[l.id];return s&&s.out?s.out:l.pipe||SHEETB[l.st]||(l.st==='Nuovo'?'Nuovo':'Da chiamare')}
@@ -334,10 +335,10 @@ function renderBoard(){
   ['Call fissata','Da richiamare'].forEach(k=>g[k].sort((a,b)=>(((store[a.id]||{}).when||'9')>((store[b.id]||{}).when||'9')?1:-1)));
   const todo=g['Nuovo'].length+g['Da chiamare'].length;const called=ALL.length-todo;
   $('#board').innerHTML=`<div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate</span><span><b>${g['Vinta'].length}</b>vinte</span><span><b>${g['Persa'].length}</b>perse</span><span><b>${g['Non presentato'].length}</b>non presentati</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Nuovo'].length}</b>nuovi (24h)</span><span><b>${todo}</b>ancora da chiamare</span></div>
-  <div class="bgrid">${BUCKETS.map(b=>{const L=g[b.k];const max=b.k==='Da chiamare'?25:500;
+  ${[['s','Pipeline setting','Lead da chiamare e da sentire'],['v','Pipeline vendita','Lead con la call fissata e come è andata']].map(([gk,gt,gh])=>`<section class="bsec"><h2 class="btitle">${gt} <span>${gh}</span></h2><div class="bgrid">${BUCKETS.filter(b=>b.g===gk).map(b=>{const L=g[b.k];const max=b.k==='Da chiamare'?25:500;
     return `<div class="bcol" data-k="${b.k}" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div><div class="bhint">${b.h}</div>
     ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[s.when?fmtWhen(s.when):(l.pw||''),s.note||(l.hide?l.note:'')||'',(b.k==='Da chiamare'||b.k==='Nuovo')?fmtTel(l.tel)+' · '+l.w:'',l.hide&&!s.note&&!l.note?fmtTel(l.tel):''].filter(Boolean).join(' · ');
-      return `<li><button draggable="true" data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nel CRM</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div>`;
+      return `<li><button draggable="true" data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nel CRM</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div></section>`).join('')}`;
 }
 function setView(v){document.body.classList.toggle('vboard',v==='board');document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='board')renderBoard();try{localStorage.setItem(KEY+'-view',v)}catch(e){}window.scrollTo(0,0)}
 document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
