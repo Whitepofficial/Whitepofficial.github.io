@@ -143,6 +143,16 @@ body.vboard #board{display:block}
 .dc{display:flex;flex-direction:column;align-items:center;justify-content:end;height:100%;gap:3px;font-size:11.5px}
 .dc i{width:100%;max-width:34px;height:var(--h);min-height:2px;background:var(--ink);border-radius:4px 4px 0 0;opacity:.85}
 .dc b{font-weight:600;order:-1}.dc span{color:var(--muted)}
+#dlg{border:0;padding:0;border-radius:16px;width:min(1040px,96vw);max-height:92vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#dlg::backdrop{background:rgba(10,14,22,.55)}
+#dlg .dclose{position:sticky;top:0;float:right;margin:12px 12px 0 0;z-index:2;background:var(--surface)}
+#dlg #panel{display:block!important;overflow:visible}
+#dlg .back{display:none!important}
+.blist button[draggable=true]{cursor:grab}
+.blist li.dragging{opacity:.4}
+.bcol.over{outline:2px dashed var(--c);outline-offset:-2px;background:color-mix(in srgb,var(--c) 7%,var(--surface))}
+.bcol .blist:empty{min-height:40px}
+@media (max-width:860px){#dlg{width:100vw;max-height:100vh;height:100vh;border-radius:0}}
 @media (max-width:860px){.nums>summary,.nbody{padding-left:16px;padding-right:16px}.days{gap:3px}}
 </style>
 </head>
@@ -171,6 +181,7 @@ body.vboard #board{display:block}
   <section id="panel" aria-live="polite"></section>
 </main>
 <section id="board" aria-live="polite"></section>
+<dialog id="dlg" aria-label="Scheda lead"><button class="ghost dclose" id="dclose">Chiudi</button></dialog>
 <div class="toast" id="toast"></div>
 <script>
 const ALL=__DATA__;ALL.forEach(l=>{if(!l.hide&&(!l.st||l.st==='Nuovo'||l.st==='Da chiamare'))l.st=l.w==='ultime 24h'?'Nuovo':'Da chiamare'});const LEADS=ALL.filter(l=>!l.hide);
@@ -212,7 +223,7 @@ function renderList(){
 function qa(label,val,quote){return val?`<div><dt>${label}</dt><dd class="${quote?'quote':''}">${esc(val)}</dd></div>`:''}
 function renderPanel(){
   const p=$('#panel');const v=visible();
-  const l=LEADS.find(x=>x.id===sel);
+  const l=LEADS.find(x=>x.id===sel)||ALL.find(x=>x.id===sel);
   if(!l){p.innerHTML='<p class="empty">Scegli un lead dalla coda.</p>';return}
   const pos=v.findIndex(x=>x.id===l.id);
   const s=store[l.id]||{};
@@ -267,11 +278,9 @@ function renderPanel(){
     store[l.id]={out:pick,when:$('#when').value,note:$('#note').value.trim(),at:new Date().toISOString()};
     if(!pick&&!store[l.id].note&&!store[l.id].when)delete store[l.id];
     save();toast(pick?'Esito salvato: '+pick:'Nota salvata');
-    if(SYNC.gas&&window.google&&google.script){const lid=l.id;google.script.run.withSuccessHandler(j=>toast(j&&j.ok?'Scritto anche nel foglio':'Foglio non aggiornato: '+(j&&j.err||'')))
-      .withFailureHandler(e=>toast('Foglio non aggiornato: '+e.message)).saveOutcome({tel:l.tel,stato:pick,when:store[lid]?store[lid].when:'',note:store[lid]?store[lid].note:''});}
-    else if(SYNC.url){const body=JSON.stringify({token:SYNC.token,tel:l.tel,nome:l.n,stato:pick,when:store[l.id]?store[l.id].when:'',note:store[l.id]?store[l.id].note:''});
-      fetch(SYNC.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()).then(j=>toast(j.ok?'Scritto anche nel foglio':'Foglio non aggiornato: '+j.err)).catch(()=>fetch(SYNC.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(()=>toast('Inviato al foglio')).catch(()=>toast('Foglio non raggiungibile: esito salvato solo qui')));}
+    pushSheet(l);
     const sb=$('#save');sb.classList.add('ok');sb.textContent=pick?'Salvato: '+pick:'Salvato';sb.disabled=true;
+    if(document.body.classList.contains('vboard')){setTimeout(()=>{closeCard();renderBoard();counts()},700);return}
     setTimeout(()=>{if(pick&&filter!=='done'){const nv=visible();const nxt=nv.find(x=>x.id!==l.id);renderList();sel=nxt?nxt.id:null;refresh()}else refresh()},900);
   };
   const u=$('#undo');if(u)u.onclick=()=>{if(store[l.id])store[l.id].out='';save();toast('Rimesso in coda');refresh()};
@@ -290,6 +299,21 @@ $('#export').onclick=()=>{
 };
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(e.key==='j'||e.key==='ArrowDown'){e.preventDefault();go(1)}if(e.key==='k'||e.key==='ArrowUp'){e.preventDefault();go(-1)}});
 
+function pushSheet(l){const s=store[l.id]||{};
+  if(SYNC.gas&&window.google&&google.script){google.script.run.withSuccessHandler(j=>toast(j&&j.ok?'Scritto anche nel foglio':'Foglio non aggiornato: '+(j&&j.err||''))).withFailureHandler(e=>toast('Foglio non aggiornato: '+e.message)).saveOutcome({tel:l.tel,stato:s.out||'',when:s.when||'',note:s.note||''});}
+  else if(SYNC.url){const body=JSON.stringify({token:SYNC.token,tel:l.tel,nome:l.n,stato:s.out||'',when:s.when||'',note:s.note||''});
+    fetch(SYNC.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()).then(j=>toast(j.ok?'Scritto anche nel foglio':'Foglio non aggiornato: '+j.err)).catch(()=>fetch(SYNC.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(()=>toast('Inviato al foglio')).catch(()=>toast('Foglio non raggiungibile: esito salvato solo qui')));}
+}
+const dlg=document.getElementById('dlg');const panelHome=document.getElementById('panel').parentNode;
+function openCard(id){sel=id;const p=$('#panel');dlg.appendChild(p);renderPanel();if(dlg.showModal&&!dlg.open)dlg.showModal();else dlg.setAttribute('open','');dlg.scrollTop=0}
+function closeCard(){if(dlg.open&&dlg.close)dlg.close();else dlg.removeAttribute('open')}
+dlg.addEventListener('close',()=>{const p=$('#panel');if(p.parentNode!==panelHome){panelHome.appendChild(p)}if(!LEADS.find(x=>x.id===sel))sel=visible()[0]?.id||null;if(document.body.classList.contains('vboard'))renderBoard();refresh()});
+$('#dclose').onclick=closeCard;
+function moveLead(id,k){const l=ALL.find(x=>x.id===id);if(!l)return;const s=store[id]||{};
+  const out=(k==='Nuovo'||k==='Da chiamare')?'':k;
+  store[id]={out,when:s.when||'',note:s.note||'',at:new Date().toISOString()};
+  if(!out&&!store[id].note&&!store[id].when)delete store[id];
+  save();toast(l.n+' → '+k);pushSheet(l);renderBoard();counts()}
 const BUCKETS=[
  {k:'Call fissata',c:'var(--fresh)',h:'Hanno fissato la call'},
  {k:'Non presentato',c:'var(--noshow)',h:'Avevano la call ma non si sono presentati'},
@@ -311,15 +335,19 @@ function renderBoard(){
   const todo=g['Nuovo'].length+g['Da chiamare'].length;const called=ALL.length-todo;
   $('#board').innerHTML=`<div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate</span><span><b>${g['Vinta'].length}</b>vinte</span><span><b>${g['Persa'].length}</b>perse</span><span><b>${g['Non presentato'].length}</b>non presentati</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Nuovo'].length}</b>nuovi (24h)</span><span><b>${todo}</b>ancora da chiamare</span></div>
   <div class="bgrid">${BUCKETS.map(b=>{const L=g[b.k];const max=b.k==='Da chiamare'?25:500;
-    return `<div class="bcol" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div><div class="bhint">${b.h}</div>
+    return `<div class="bcol" data-k="${b.k}" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div><div class="bhint">${b.h}</div>
     ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[s.when?fmtWhen(s.when):(l.pw||''),s.note||(l.hide?l.note:'')||'',(b.k==='Da chiamare'||b.k==='Nuovo')?fmtTel(l.tel)+' · '+l.w:'',l.hide&&!s.note&&!l.note?fmtTel(l.tel):''].filter(Boolean).join(' · ');
-      return `<li><button data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nel CRM</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div>`;
+      return `<li><button draggable="true" data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nel CRM</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div>`;
 }
 function setView(v){document.body.classList.toggle('vboard',v==='board');document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='board')renderBoard();try{localStorage.setItem(KEY+'-view',v)}catch(e){}window.scrollTo(0,0)}
 document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
-$('#board').addEventListener('click',e=>{const r=e.target.closest('button[data-id]');if(!r)return;const l=LEADS.find(x=>x.id===r.dataset.id);if(!l){const h=ALL.find(x=>x.id===r.dataset.id);if(h)toast(h.n+': '+(h.tel?fmtTel(h.tel):h.mail||'')+(h.pipe?' · '+h.st:''));return}
-  filter=isDone(l)?'done':'all';term='';$('#q').value='';document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===filter));
-  sel=l.id;setView('queue');document.body.classList.add('detail');refresh()});
+$('#board').addEventListener('click',e=>{const r=e.target.closest('button[data-id]');if(!r)return;openCard(r.dataset.id)});
+let dragId=null;
+$('#board').addEventListener('dragstart',e=>{const r=e.target.closest('button[data-id]');if(!r)return;dragId=r.dataset.id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragId)}catch(_){}r.parentNode.classList.add('dragging')});
+$('#board').addEventListener('dragend',e=>{document.querySelectorAll('.dragging,.bcol.over').forEach(x=>x.classList.remove('dragging','over'));dragId=null});
+$('#board').addEventListener('dragover',e=>{const c=e.target.closest('.bcol');if(!c||!dragId)return;e.preventDefault();e.dataTransfer.dropEffect='move';document.querySelectorAll('.bcol.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')});
+$('#board').addEventListener('dragleave',e=>{const c=e.target.closest('.bcol');if(c&&!c.contains(e.relatedTarget))c.classList.remove('over')});
+$('#board').addEventListener('drop',e=>{const c=e.target.closest('.bcol');if(!c||!dragId)return;e.preventDefault();const id=dragId;dragId=null;c.classList.remove('over');const l=ALL.find(x=>x.id===id);if(l&&bucketOf(l)!==c.dataset.k)moveLead(id,c.dataset.k)});
 sel=visible()[0]?.id||null;refresh();
 try{if(localStorage.getItem(KEY+'-view')==='board')setView('board')}catch(e){}
 </script>
