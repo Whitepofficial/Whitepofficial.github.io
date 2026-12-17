@@ -11,7 +11,7 @@
 :root{
   --bg:#F3F5F4;--surface:#FFFFFF;--ink:#172033;--soft:#4B5566;--muted:#7A8392;--line:#DCE1E5;
   --fresh:#0E7C66;--fresh-bg:#E2F2EE;--warm:#A8681A;--warm-bg:#F7EDDD;--old:#6A7381;--old-bg:#ECEEF1;
-  --alert:#B4233C;--alert-bg:#F8E4E8;--focus:#2F5BD3;--noshow:#C2410C;--win:#15803D;--lost:#7E22CE;
+  --alert:#B4233C;--alert-bg:#F8E4E8;--focus:#2F5BD3;--noshow:#C2410C;--held:#0369A1;--deal:#A21CAF;--win:#15803D;--lost:#7E22CE;
   --quiz:#172033;--rec:#0E7C66;
   --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
   --body:"Public Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -19,7 +19,7 @@
 @media (prefers-color-scheme:dark){:root{
   --bg:#10151F;--surface:#181F2C;--ink:#E7EBF1;--soft:#B5BDC9;--muted:#8691A1;--line:#2A3344;
   --fresh:#4CC3A6;--fresh-bg:#15332D;--warm:#E2A857;--warm-bg:#3A2D18;--old:#9AA3B2;--old-bg:#232B39;
-  --alert:#F0778C;--alert-bg:#3B1C25;--focus:#7FA2FF;--noshow:#FB923C;--win:#4ADE80;--lost:#C084FC;--quiz:#C9D2E0;--rec:#4CC3A6;
+  --alert:#F0778C;--alert-bg:#3B1C25;--focus:#7FA2FF;--noshow:#FB923C;--held:#38BDF8;--deal:#E879F9;--win:#4ADE80;--lost:#C084FC;--quiz:#C9D2E0;--rec:#4CC3A6;
 }}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);-webkit-font-smoothing:antialiased}
@@ -76,7 +76,7 @@ dd{margin:2px 0 0;max-width:62ch}
 .crm{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--surface);align-self:start}
 .outs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .out{border:1px solid var(--line);border-radius:8px;padding:7px 11px;background:transparent;cursor:pointer;font-size:13.5px}
-.out{--oc:var(--ink)}.out[data-o="Call fissata"]{--oc:var(--fresh)}.out[data-o="Non presentato"]{--oc:var(--noshow)}.out[data-o="Vinta"]{--oc:var(--win)}.out[data-o="Persa"]{--oc:var(--lost)}.out[data-o="Da richiamare"]{--oc:var(--warm)}.out[data-o="Non risponde"]{--oc:var(--old)}.out[data-o="Non interessato"]{--oc:var(--muted)}.out[data-o="Numero falso"]{--oc:var(--alert)}
+.out{--oc:var(--ink)}.out[data-o="Call fissata"]{--oc:var(--fresh)}.out[data-o="Call fatta"]{--oc:var(--held)}.out[data-o="In trattativa"]{--oc:var(--deal)}.out[data-o="Non presentato"]{--oc:var(--noshow)}.out[data-o="Vinta"]{--oc:var(--win)}.out[data-o="Persa"]{--oc:var(--lost)}.out[data-o="Da richiamare"]{--oc:var(--warm)}.out[data-o="Non risponde"]{--oc:var(--old)}.out[data-o="Non interessato"]{--oc:var(--muted)}.out[data-o="Numero falso"]{--oc:var(--alert)}
 .out:hover{border-color:var(--oc)}
 .out[aria-pressed=true]{background:var(--oc);color:var(--surface);border-color:var(--oc);font-weight:600;box-shadow:0 0 0 3px color-mix(in srgb,var(--oc) 25%,transparent)}
 .out[aria-pressed=true]::before{content:"✓ "}
@@ -190,8 +190,8 @@ const SYNC=__SYNC__;
 const KEY='lead-crm-mattia-v1';
 let store={};try{store=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
-const OCOL={'Call fissata':'var(--fresh)','Non presentato':'var(--noshow)','Vinta':'var(--win)','Persa':'var(--lost)','Da richiamare':'var(--warm)','Non risponde':'var(--old)','Non interessato':'var(--muted)','Numero falso':'var(--alert)'};
-const OUTS=["Call fissata","Non presentato","Vinta","Persa","Da richiamare","Non risponde","Non interessato","Numero falso"];
+const OCOL={'Call fissata':'var(--fresh)','Call fatta':'var(--held)','In trattativa':'var(--deal)','Non presentato':'var(--noshow)','Vinta':'var(--win)','Persa':'var(--lost)','Da richiamare':'var(--warm)','Non risponde':'var(--old)','Non interessato':'var(--muted)','Numero falso':'var(--alert)'};
+const OUTS=["Call fissata","Call fatta","In trattativa","Vinta","Persa","Non presentato","Da richiamare","Non risponde","Non interessato","Numero falso"];
 const wIdx=l=>l.w==='ultime 24h'?0:l.w==='24-48h'?1:2;
 let filter='all',sel=null,term='';
 const $=s=>document.querySelector(s);
@@ -316,10 +316,12 @@ function moveLead(id,k){const l=ALL.find(x=>x.id===id);if(!l)return;const s=stor
   if(!out&&!store[id].note&&!store[id].when)delete store[id];
   save();toast(l.n+' → '+k);pushSheet(l);renderBoard();counts()}
 const BUCKETS=[
- {k:'Call fissata',g:'sv',c:'var(--fresh)',h:'Hanno fissato la call'},
- {k:'Non presentato',g:'v',c:'var(--noshow)',h:'Avevano la call ma non si sono presentati'},
+ {k:'Call fissata',g:'s',c:'var(--fresh)',h:'Hanno fissato la call'},
+ {k:'Call fatta',g:'v',c:'var(--held)',h:'Si sono presentati, call fatta'},
+ {k:'In trattativa',g:'v',c:'var(--deal)',h:'Ci stanno pensando, da seguire'},
  {k:'Vinta',g:'v',c:'var(--win)',h:'Call fatta e chiusa: sono clienti'},
  {k:'Persa',g:'v',c:'var(--lost)',h:'Call fatta ma non hanno comprato'},
+ {k:'Non presentato',g:'v',c:'var(--noshow)',h:'Avevano la call ma non si sono presentati'},
  {k:'Da richiamare',g:'s',c:'var(--warm)',h:'Da risentire, con la data se l\'hai segnata'},
  {k:'Non risponde',g:'s',c:'var(--old)',h:'Chiamati ma non hanno risposto'},
  {k:'Non interessato',g:'s',c:'var(--muted)',h:'Hanno detto di no'},
@@ -327,14 +329,14 @@ const BUCKETS=[
  {k:'Nuovo',g:'s',c:'var(--focus)',h:'Arrivati da meno di 24 ore, da chiamare subito'},
  {k:'Da chiamare',g:'s',c:'var(--ink)',h:'Ancora da chiamare, in ordine di priorità'}];
 const fmtWhen=w=>{if(!w)return'';const d=new Date(w);return isNaN(d)?w:d.toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
-const SHEETB={'Non presentato':'Non presentato','Vinta':'Vinta','Persa':'Persa','Da richiamare':'Da richiamare','Non risponde':'Non risponde','Numero falso':'Numero falso'};
+const SHEETB={'Call fatta':'Call fatta','In trattativa':'In trattativa','Non presentato':'Non presentato','Vinta':'Vinta','Persa':'Persa','Da richiamare':'Da richiamare','Non risponde':'Non risponde','Numero falso':'Numero falso'};
 function bucketOf(l){const s=store[l.id];return s&&s.out?s.out:l.pipe||SHEETB[l.st]||(l.st==='Nuovo'?'Nuovo':'Da chiamare')}
 function renderBoard(){
   const g={};BUCKETS.forEach(b=>g[b.k]=[]);
   ALL.forEach(l=>{const k=bucketOf(l);(g[k]||g['Da chiamare']).push(l)});
   ['Call fissata','Da richiamare'].forEach(k=>g[k].sort((a,b)=>(((store[a.id]||{}).when||'9')>((store[b.id]||{}).when||'9')?1:-1)));
   const todo=g['Nuovo'].length+g['Da chiamare'].length;const called=ALL.length-todo;
-  $('#board').innerHTML=`<div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate</span><span><b>${g['Vinta'].length}</b>vinte</span><span><b>${g['Persa'].length}</b>perse</span><span><b>${g['Non presentato'].length}</b>non presentati</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Nuovo'].length}</b>nuovi (24h)</span><span><b>${todo}</b>ancora da chiamare</span></div>
+  $('#board').innerHTML=`<div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate</span><span><b>${g['Call fatta'].length}</b>call fatte</span><span><b>${g['In trattativa'].length}</b>in trattativa</span><span><b>${g['Vinta'].length}</b>vinte</span><span><b>${g['Persa'].length}</b>perse</span><span><b>${g['Non presentato'].length}</b>non presentati</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Nuovo'].length}</b>nuovi (24h)</span><span><b>${todo}</b>ancora da chiamare</span></div>
   ${[['s','Pipeline setting','Dal primo contatto alla call fissata'],['v','Pipeline vendita','Dalla call fissata alla chiusura']].map(([gk,gt,gh])=>`<section class="bsec"><h2 class="btitle">${gt} <span>${gh}</span></h2><div class="bgrid">${BUCKETS.filter(b=>b.g.includes(gk)).sort((a,b)=>gk==='s'?(a.k==='Call fissata')-(b.k==='Call fissata'):0).map(b=>{const L=g[b.k];const max=b.k==='Da chiamare'?25:500;
     return `<div class="bcol" data-k="${b.k}" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div><div class="bhint">${b.h}</div>
     ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[s.when?fmtWhen(s.when):(l.pw||''),s.note||(l.hide?l.note:'')||'',(b.k==='Da chiamare'||b.k==='Nuovo')?fmtTel(l.tel)+' · '+l.w:'',l.hide&&!s.note&&!l.note?fmtTel(l.tel):''].filter(Boolean).join(' · ');
