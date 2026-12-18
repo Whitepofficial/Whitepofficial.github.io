@@ -154,6 +154,16 @@ body.vboard #board{display:block}
 .bcol.over{outline:2px dashed var(--c);outline-offset:-2px;background:color-mix(in srgb,var(--c) 7%,var(--surface))}
 .bcol .blist:empty{min-height:40px}
 .blist li.bpast .bnm{color:var(--muted)}.btag{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:4px;white-space:nowrap}
+
+.bval{font:600 13px var(--body);color:var(--c);padding:0 16px 10px;margin-top:-4px}
+.bmoney{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 20px}
+.bmoney div{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 16px;flex:1 1 140px;max-width:240px}
+.bmoney span{display:block;font-size:12.5px;color:var(--muted)}.bmoney b{font:700 26px/1.2 var(--display)}
+.bmoney .hl b{color:var(--deal)}.bmoney .wn b{color:var(--win)}
+.dropdock{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;gap:8px;flex-wrap:wrap;justify-content:center;z-index:50;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 10px 40px rgba(0,0,0,.25);max-width:96vw}
+body.dragging-lead .dropdock{display:flex}
+.dropdock div{border:2px dashed var(--c);border-radius:10px;padding:10px 14px;font-weight:600;font-size:13.5px;color:var(--c);flex:1 1 100px;text-align:center}
+.dropdock div.over{background:color-mix(in srgb,var(--c) 15%,var(--surface))}
 @media (max-width:860px){#dlg{width:100vw;max-height:100vh;height:100vh;border-radius:0}}
 @media (max-width:860px){.nums>summary,.nbody{padding-left:16px;padding-right:16px}.days{gap:3px}}
 </style>
@@ -194,6 +204,8 @@ Object.values(store).forEach(v=>{if(v&&v.out==='Call fatta')v.out='Sales test fa
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
 const OCOL={'Da fissare':'var(--tofix)','Call fissata':'var(--fresh)','Sales test fatto':'var(--held)','In trattativa':'var(--deal)','Non presentato':'var(--noshow)','Vinta':'var(--win)','Persa':'var(--lost)','Da richiamare':'var(--warm)','Non risponde':'var(--old)','Non interessato':'var(--muted)','Numero falso':'var(--alert)'};
 const OUTS=["Da fissare","Call fissata","Sales test fatto","In trattativa","Vinta","Persa","Non presentato","Da richiamare","Non risponde","Non interessato","Numero falso"];
+const valOf=l=>{const s=store[l.id];return s&&s.val!=null&&s.val!==''?+s.val:(+l.val||0)};
+const eur=n=>(+n||0).toLocaleString('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const wIdx=l=>l.w==='ultime 24h'?0:l.w==='24-48h'?1:2;
 let filter='all',sel=null,term='';
 const $=s=>document.querySelector(s);
@@ -267,6 +279,8 @@ function renderPanel(){
       <div class="outs" role="group" aria-label="Esito">${OUTS.map(o=>`<button class="out" data-o="${o}" aria-pressed="${s.out===o}">${o}</button>`).join('')}</div>
       <label for="when">Quando richiamare o data della call</label>
       <input id="when" type="datetime-local" value="${esc(s.when||'')}">
+      <label for="val">Valore del deal (€)</label>
+      <input id="val" type="number" inputmode="decimal" min="0" step="50" placeholder="Es. 2000" value="${valOf(l)||''}">
       <label for="note">Cosa ti ha detto</label>
       <textarea id="note" placeholder="Es. interessato, vuole sentire il socio, richiamare giovedì">${esc(s.note||'')}</textarea>
       <div class="crmrow"><button class="btn primary" id="save">Salva esito</button>${s.out?'<button class="ghost" id="undo">Rimetti in coda</button>':''}<span class="saved" id="savedmsg"></span></div>
@@ -279,9 +293,9 @@ function renderPanel(){
   p.querySelectorAll('.out').forEach(b=>b.onclick=()=>{pick=pick===b.dataset.o?'':b.dataset.o;p.querySelectorAll('.out').forEach(x=>x.setAttribute('aria-pressed',x.dataset.o===pick));paint()});
   $('#save').onclick=()=>{
     const prev=store[l.id];
-    store[l.id]={out:pick,when:$('#when').value,note:$('#note').value.trim(),at:new Date().toISOString()};
+    const vv=$('#val').value.trim();store[l.id]={out:pick,when:$('#when').value,note:$('#note').value.trim(),val:vv===''?'':+vv,at:new Date().toISOString()};
     if(prev&&prev.nofix)store[l.id].nofix=1;
-    if(!pick&&!store[l.id].note&&!store[l.id].when&&!store[l.id].nofix)delete store[l.id];
+    if(!pick&&!store[l.id].note&&!store[l.id].when&&!store[l.id].nofix&&store[l.id].val==='')delete store[l.id];
     save();toast(pick?'Esito salvato: '+pick:'Nota salvata');
     pushSheet(l);
     const sb=$('#save');sb.classList.add('ok');sb.textContent=pick?'Salvato: '+pick:'Salvato';sb.disabled=true;
@@ -305,8 +319,8 @@ $('#export').onclick=()=>{
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(e.key==='j'||e.key==='ArrowDown'){e.preventDefault();go(1)}if(e.key==='k'||e.key==='ArrowUp'){e.preventDefault();go(-1)}});
 
 function pushSheet(l){const s=store[l.id]||{};
-  if(SYNC.gas&&window.google&&google.script){google.script.run.withSuccessHandler(j=>toast(j&&j.ok?'Scritto anche nel foglio':'Foglio non aggiornato: '+(j&&j.err||''))).withFailureHandler(e=>toast('Foglio non aggiornato: '+e.message)).saveOutcome({tel:l.tel,stato:s.out||'',when:s.when||'',note:s.note||''});}
-  else if(SYNC.url){const body=JSON.stringify({token:SYNC.token,tel:l.tel,nome:l.n,stato:s.out||'',when:s.when||'',note:s.note||''});
+  if(SYNC.gas&&window.google&&google.script){google.script.run.withSuccessHandler(j=>toast(j&&j.ok?'Scritto anche nel foglio':'Foglio non aggiornato: '+(j&&j.err||''))).withFailureHandler(e=>toast('Foglio non aggiornato: '+e.message)).saveOutcome({tel:l.tel,stato:s.out||'',when:s.when||'',note:s.note||'',valore:s.val??''});}
+  else if(SYNC.url){const body=JSON.stringify({token:SYNC.token,tel:l.tel,nome:l.n,stato:s.out||'',when:s.when||'',note:s.note||'',valore:s.val??''});
     fetch(SYNC.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(r=>r.json()).then(j=>toast(j.ok?'Scritto anche nel foglio':'Foglio non aggiornato: '+j.err)).catch(()=>fetch(SYNC.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(()=>toast('Inviato al foglio')).catch(()=>toast('Foglio non raggiungibile: esito salvato solo qui')));}
 }
 const dlg=document.getElementById('dlg');const panelHome=document.getElementById('panel').parentNode;
@@ -316,9 +330,10 @@ dlg.addEventListener('close',()=>{const p=$('#panel');if(p.parentNode!==panelHom
 $('#dclose').onclick=closeCard;
 function moveLead(id,k){const l=ALL.find(x=>x.id===id);if(!l)return;const s=store[id]||{};
   const out=(k==='Nuovo'||k==='Da chiamare')?'':k;
-  store[id]={out,when:s.when||'',note:s.note||'',at:new Date().toISOString()};
+  store[id]={out,when:s.when||'',note:s.note||'',val:s.val??'',at:new Date().toISOString()};
+  if((k==='In trattativa'||k==='Vinta')&&!valOf(l)){const a=prompt('Valore del deal di '+l.n+' (€)','');if(a!==null&&a.trim()!==''){const n=+a.replace(/[^\d,.]/g,'').replace(/\./g,'').replace(',','.');if(!isNaN(n))store[id].val=n}}
   if(!out&&l.cal)store[id].nofix=1;
-  if(!out&&!store[id].note&&!store[id].when&&!store[id].nofix)delete store[id];
+  if(!out&&!store[id].note&&!store[id].when&&!store[id].nofix&&store[id].val==='')delete store[id];
   save();toast(l.n+' → '+k);pushSheet(l);renderBoard();counts()}
 const BUCKETS=[
  {k:'Da fissare',g:'s',c:'var(--tofix)',h:'Interessati: call ancora da fissare'},
@@ -344,10 +359,11 @@ function renderBoard(){
   ['Call fissata','Da richiamare'].forEach(k=>g[k].sort((a,b)=>(((store[a.id]||{}).when||'9')>((store[b.id]||{}).when||'9')?1:-1)));
   const VEND=['Sales test fatto','In trattativa','Vinta','Persa','Non presentato'];const past=VEND.flatMap(k=>g[k]);const cfNow=g['Call fissata'].length;g['Call fissata']=g['Call fissata'].concat(past);
   const todo=g['Nuovo'].length+g['Da chiamare'].length;const called=ALL.length-todo-ALL.filter(autoFix).length;
-  $('#board').innerHTML=`<div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate in totale</span><span><b>${g['Da fissare'].length}</b>da fissare</span><span><b>${cfNow}</b>call in attesa</span><span><b>${g['Sales test fatto'].length}</b>sales test fatti</span><span><b>${g['In trattativa'].length}</b>in trattativa</span><span><b>${g['Vinta'].length}</b>vinte</span><span><b>${g['Persa'].length}</b>perse</span><span><b>${g['Non presentato'].length}</b>non presentati</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Nuovo'].length}</b>nuovi (24h)</span><span><b>${todo}</b>ancora da chiamare</span></div>
+  const sum=k=>g[k].reduce((a,l)=>a+valOf(l),0);const open=sum('Sales test fatto')+sum('In trattativa')+g['Call fissata'].slice(0,cfNow).reduce((a,l)=>a+valOf(l),0);
+  $('#board').innerHTML=`<div class="bmoney"><div class="hl"><span>Valore in pipeline</span><b>${eur(open)}</b></div><div><span>In trattativa</span><b>${eur(sum('In trattativa'))}</b></div><div class="wn"><span>Vinto</span><b>${eur(sum('Vinta'))}</b></div><div><span>Perso</span><b>${eur(sum('Persa'))}</b></div></div><div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate in totale</span><span><b>${g['Da fissare'].length}</b>da fissare</span><span><b>${cfNow}</b>call in attesa</span><span><b>${g['Sales test fatto'].length}</b>sales test fatti</span><span><b>${g['In trattativa'].length}</b>in trattativa</span><span><b>${g['Vinta'].length}</b>vinte</span><span><b>${g['Persa'].length}</b>perse</span><span><b>${g['Non presentato'].length}</b>non presentati</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Nuovo'].length}</b>nuovi (24h)</span><span><b>${todo}</b>ancora da chiamare</span></div>
   ${[['s','Pipeline setting','Dal primo contatto alla call fissata'],['v','Pipeline vendita','Dalla call fissata alla chiusura']].map(([gk,gt,gh])=>`<section class="bsec"><h2 class="btitle">${gt} <span>${gh}</span></h2><div class="bgrid">${BUCKETS.filter(b=>b.g.includes(gk)).sort((a,b)=>{const o=k=>k==='Call fissata'?2:k==='Da fissare'?1:0;return gk==='s'?o(a.k)-o(b.k):0}).map(b=>{const L=g[b.k];const max=b.k==='Da chiamare'?25:500;
-    return `<div class="bcol" data-k="${b.k}" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div><div class="bhint">${b.k==='Call fissata'?`${cfNow} in attesa · ${past.length} già passate in vendita`:b.h}</div>
-    ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[s.when?fmtWhen(s.when):(l.pw||''),s.note||(l.hide?l.note:'')||'',(b.k==='Da chiamare'||b.k==='Nuovo')?fmtTel(l.tel)+' · '+l.w:'',l.hide&&!s.note&&!l.note?fmtTel(l.tel):''].filter(Boolean).join(' · ');
+    return `<div class="bcol" data-k="${b.k}" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div>${gk==='v'||b.k==='Call fissata'?`<div class="bval">${eur((b.k==='Call fissata'?L.slice(0,cfNow):L).reduce((a,l)=>a+valOf(l),0))}</div>`:''}<div class="bhint">${b.k==='Call fissata'?`${cfNow} in attesa · ${past.length} già passate in vendita`:b.h}</div>
+    ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[valOf(l)?eur(valOf(l)):'',s.when?fmtWhen(s.when):(l.pw||''),s.note||(l.hide?l.note:'')||'',(b.k==='Da chiamare'||b.k==='Nuovo')?fmtTel(l.tel)+' · '+l.w:'',l.hide&&!s.note&&!l.note?fmtTel(l.tel):''].filter(Boolean).join(' · ');
       const cur=b.k==='Call fissata'?bucketOf(l):'';const was=cur&&cur!=='Call fissata';
       return `<li${was?' class="bpast"':''}><button draggable="true" data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}${was?` <span class="btag">→ ${esc(cur)}</span>`:''}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nel CRM</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div></section>`).join('')}`;
 }
@@ -355,11 +371,20 @@ function setView(v){document.body.classList.toggle('vboard',v==='board');documen
 document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
 $('#board').addEventListener('click',e=>{const r=e.target.closest('button[data-id]');if(!r)return;openCard(r.dataset.id)});
 let dragId=null;
-$('#board').addEventListener('dragstart',e=>{const r=e.target.closest('button[data-id]');if(!r)return;dragId=r.dataset.id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragId)}catch(_){}r.parentNode.classList.add('dragging')});
-$('#board').addEventListener('dragend',e=>{document.querySelectorAll('.dragging,.bcol.over').forEach(x=>x.classList.remove('dragging','over'));dragId=null});
+const dock=document.createElement('div');dock.className='dropdock';document.body.appendChild(dock);
+dock.innerHTML=BUCKETS.filter(b=>b.g==='v'||b.k==='Call fissata').map(b=>`<div data-k="${b.k}" style="--c:${b.c}">${b.k}</div>`).join('');
+dock.addEventListener('dragover',e=>{const c=e.target.closest('[data-k]');if(!c||!dragId)return;e.preventDefault();e.dataTransfer.dropEffect='move';dock.querySelectorAll('.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')});
+dock.addEventListener('dragleave',e=>{const c=e.target.closest('[data-k]');if(c&&!c.contains(e.relatedTarget))c.classList.remove('over')});
+dock.addEventListener('drop',e=>{const c=e.target.closest('[data-k]');if(!c||!dragId)return;e.preventDefault();const id=dragId;dragId=null;endDrag();const l=ALL.find(x=>x.id===id);if(l&&bucketOf(l)!==c.dataset.k)moveLead(id,c.dataset.k)});
+let scrollV=0,scrollRaf=0;
+function tick(){if(scrollV){window.scrollBy(0,scrollV);scrollRaf=requestAnimationFrame(tick)}else scrollRaf=0}
+document.addEventListener('dragover',e=>{if(!dragId)return;const h=window.innerHeight,y=e.clientY,z=Math.min(140,h*.18);scrollV=y<z?-Math.ceil((z-y)/6):(y>h-z-90&&y<h-80)?Math.ceil((y-(h-z-90))/6):0;if(scrollV&&!scrollRaf)scrollRaf=requestAnimationFrame(tick)});
+function endDrag(){scrollV=0;document.body.classList.remove('dragging-lead');document.querySelectorAll('.dragging,.bcol.over,.dropdock .over').forEach(x=>x.classList.remove('dragging','over'))}
+$('#board').addEventListener('dragstart',e=>{const r=e.target.closest('button[data-id]');if(!r)return;dragId=r.dataset.id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragId)}catch(_){}r.parentNode.classList.add('dragging');document.body.classList.add('dragging-lead')});
+document.addEventListener('dragend',e=>{endDrag();dragId=null});
 $('#board').addEventListener('dragover',e=>{const c=e.target.closest('.bcol');if(!c||!dragId)return;e.preventDefault();e.dataTransfer.dropEffect='move';document.querySelectorAll('.bcol.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')});
 $('#board').addEventListener('dragleave',e=>{const c=e.target.closest('.bcol');if(c&&!c.contains(e.relatedTarget))c.classList.remove('over')});
-$('#board').addEventListener('drop',e=>{const c=e.target.closest('.bcol');if(!c||!dragId)return;e.preventDefault();const id=dragId;dragId=null;c.classList.remove('over');const l=ALL.find(x=>x.id===id);if(l&&bucketOf(l)!==c.dataset.k)moveLead(id,c.dataset.k)});
+$('#board').addEventListener('drop',e=>{const c=e.target.closest('.bcol');if(!c||!dragId)return;e.preventDefault();const id=dragId;dragId=null;endDrag();const l=ALL.find(x=>x.id===id);if(l&&bucketOf(l)!==c.dataset.k)moveLead(id,c.dataset.k)});
 sel=visible()[0]?.id||null;refresh();
 try{if(localStorage.getItem(KEY+'-view')==='board')setView('board')}catch(e){}
 </script>
