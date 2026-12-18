@@ -155,7 +155,12 @@ body.vboard #board{display:block}
 .bcol .blist:empty{min-height:40px}
 .blist li.bpast .bnm{color:var(--muted)}.btag{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:4px;white-space:nowrap}
 
-.dealval{margin:18px 0 4px;max-width:520px;border:1px solid var(--line);border-left:4px solid var(--deal);border-radius:12px;background:var(--surface);padding:12px 14px}
+.nmrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:6px 0 10px}.nmrow .name{margin:0}
+.dealval{border:1px solid var(--line);border-left:4px solid var(--deal);border-radius:12px;background:var(--surface);padding:8px 12px;flex:0 1 260px}
+.dealval label{margin:0 0 4px!important;font-size:12px!important}
+.dealval .dvrow{flex-wrap:nowrap}
+.dvrow input{max-width:130px;font:700 20px var(--display)!important;color:var(--deal)!important}
+.vpill{display:inline-block;font:700 12.5px var(--body);color:var(--deal);background:color-mix(in srgb,var(--deal) 12%,transparent);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:1px;white-space:nowrap}
 .dealval label{margin:0 0 6px;font-weight:600;color:var(--ink);font-size:14px}
 .dvrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dveur{font:700 20px var(--display);color:var(--deal)}
 .dvrow input{flex:1 1 140px;min-width:0;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--bg);font-size:16px}
@@ -236,7 +241,7 @@ function renderList(){
   if(!v.length){list.innerHTML='<p class="empty" style="padding:24px">'+(filter==='done'?'Nessun lead gestito: segna un esito dalla scheda e lo trovi qui.':'Nessun lead con questi filtri.')+'</p>';return v}
   list.innerHTML=v.map((l,i)=>{const s=store[l.id];return `<button class="row" data-id="${l.id}" aria-current="${sel===l.id}">
     <span class="rank">${i+1}</span>
-    <span><div class="rn">${esc(l.n)}</div><div class="rmeta"><span class="w w${wIdx(l)}">${esc(l.w)}</span>${s&&s.out?`<span class="done-tag">${esc(s.out)}</span>`:`<span class="${l.st==='Non risponde'?'stx':''}">${esc(l.st.toLowerCase())}</span>`}</div></span>
+    <span><div class="rn">${esc(l.n)}${valOf(l)?`<span class="vpill">${eur(valOf(l))}</span>`:''}</div><div class="rmeta"><span class="w w${wIdx(l)}">${esc(l.w)}</span>${s&&s.out?`<span class="done-tag">${esc(s.out)}</span>`:`<span class="${l.st==='Non risponde'?'stx':''}">${esc(l.st.toLowerCase())}</span>`}</div></span>
     <span class="tot">${l.tot}</span></button>`}).join('');
   return v;
 }
@@ -251,7 +256,7 @@ function renderPanel(){
   const wa=l.tel&&!l.bad&&l.tel[0]==='3'?'https://wa.me/39'+l.tel:'';
   p.innerHTML=`<button class="ghost back" id="back">Torna alla coda</button>
   <div class="pos">${pos>=0?`Numero ${pos+1} di ${v.length} in questa vista`:''}</div>
-  <div class="name">${esc(l.n)}</div>
+  <div class="nmrow"><div class="name">${esc(l.n)}</div><div class="dealval"><label for="val">Valore del deal</label><div class="dvrow"><span class="dveur">€</span><input id="val" type="number" inputmode="decimal" min="0" step="50" placeholder="0" value="${valOf(l)||''}"><button class="btn primary" id="saveval">Salva</button></div></div></div>
   <div class="facts"><span>${esc(fmtTel(l.tel))}</span><span class="w w${wIdx(l)}">${esc(l.w)}</span><span>arrivato il ${esc(l.at)}</span><span class="${l.st==='Non risponde'?'stx':''}">${esc(l.st.toLowerCase())}</span>${l.cal?'<span>ha aperto il calendario</span>':''}</div>
   ${l.mail?`<div class="mail" style="margin-top:6px">${esc(l.mail)}</div>`:''}
   <div class="scorebox" aria-label="Punteggio ${l.tot}">
@@ -263,7 +268,6 @@ function renderPanel(){
     <a class="btn" href="${wa||'#'}" target="_blank" rel="noopener" aria-disabled="${!wa}">Scrivi su WhatsApp</a>
     <button class="btn" id="next">Prossimo lead</button>
   </div>
-  <div class="dealval"><label for="val">Valore del deal</label><div class="dvrow"><span class="dveur">€</span><input id="val" type="number" inputmode="decimal" min="0" step="50" placeholder="Es. 2000" value="${valOf(l)||''}"><button class="btn primary" id="saveval">Salva valore</button></div></div>
   ${l.bad?'<div class="warn">Il numero sembra sbagliato o incompleto: controllalo prima di chiamare.</div>':''}
   <div class="grid">
     <div>
@@ -307,7 +311,7 @@ function renderPanel(){
     setTimeout(()=>{if(pick&&filter!=='done'){const nv=visible();const nxt=nv.find(x=>x.id!==l.id);renderList();sel=nxt?nxt.id:null;refresh()}else refresh()},900);
   };
   $('#saveval').onclick=()=>{const vv=$('#val').value.trim();const o=store[l.id]||{out:'',when:'',note:''};o.val=vv===''?'':+vv;o.at=new Date().toISOString();store[l.id]=o;
-    if(!o.out&&!o.note&&!o.when&&!o.nofix&&o.val==='')delete store[l.id];save();pushSheet(l);toast(vv===''?'Valore tolto':'Valore salvato: '+eur(+vv));if(document.body.classList.contains('vboard'))renderBoard()};
+    if(!o.out&&!o.note&&!o.when&&!o.nofix&&o.val==='')delete store[l.id];save();pushSheet(l);toast(vv===''?'Valore tolto':'Valore salvato: '+eur(+vv));if(document.body.classList.contains('vboard'))renderBoard();else renderList()};
   $('#val').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#saveval').click()}});
   const u=$('#undo');if(u)u.onclick=()=>{if(store[l.id])store[l.id].out='';save();toast('Rimesso in coda');refresh()};
 }
@@ -370,9 +374,9 @@ function renderBoard(){
   $('#board').innerHTML=`<div class="bmoney"><div class="hl"><span>Valore in pipeline</span><b>${eur(open)}</b></div><div><span>In trattativa</span><b>${eur(sum('In trattativa'))}</b></div><div class="wn"><span>Vinto</span><b>${eur(sum('Vinta'))}</b></div><div><span>Perso</span><b>${eur(sum('Persa'))}</b></div></div><div class="bsum"><span><b>${called}</b>chiamati</span><span><b>${g['Call fissata'].length}</b>call fissate in totale</span><span><b>${g['Da fissare'].length}</b>da fissare</span><span><b>${cfNow}</b>call in attesa</span><span><b>${g['Sales test fatto'].length}</b>sales test fatti</span><span><b>${g['In trattativa'].length}</b>in trattativa</span><span><b>${g['Vinta'].length}</b>vinte</span><span><b>${g['Persa'].length}</b>perse</span><span><b>${g['Non presentato'].length}</b>non presentati</span><span><b>${g['Da richiamare'].length}</b>da richiamare</span><span><b>${g['Nuovo'].length}</b>nuovi (24h)</span><span><b>${todo}</b>ancora da chiamare</span></div>
   ${[['s','Pipeline setting','Dal primo contatto alla call fissata'],['v','Pipeline vendita','Dalla call fissata alla chiusura']].map(([gk,gt,gh])=>`<section class="bsec"><h2 class="btitle">${gt} <span>${gh}</span></h2><div class="bgrid">${BUCKETS.filter(b=>b.g.includes(gk)).sort((a,b)=>{const o=k=>k==='Call fissata'?2:k==='Da fissare'?1:0;return gk==='s'?o(a.k)-o(b.k):0}).map(b=>{const L=g[b.k];const max=b.k==='Da chiamare'?25:500;
     return `<div class="bcol" data-k="${b.k}" style="--c:${b.c}"><div class="bhead"><h3>${b.k}</h3><span class="bn">${L.length}</span></div>${gk==='v'||b.k==='Call fissata'?`<div class="bval">${eur((b.k==='Call fissata'?L.slice(0,cfNow):L).reduce((a,l)=>a+valOf(l),0))}</div>`:''}<div class="bhint">${b.k==='Call fissata'?`${cfNow} in attesa · ${past.length} già passate in vendita`:b.h}</div>
-    ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[valOf(l)?eur(valOf(l)):'',s.when?fmtWhen(s.when):(l.pw||''),s.note||(l.hide?l.note:'')||'',(b.k==='Da chiamare'||b.k==='Nuovo')?fmtTel(l.tel)+' · '+l.w:'',l.hide&&!s.note&&!l.note?fmtTel(l.tel):''].filter(Boolean).join(' · ');
+    ${L.length?`<ul class="blist">${L.slice(0,max).map(l=>{const s=store[l.id]||{};const meta=[s.when?fmtWhen(s.when):(l.pw||''),s.note||(l.hide?l.note:'')||'',(b.k==='Da chiamare'||b.k==='Nuovo')?fmtTel(l.tel)+' · '+l.w:'',l.hide&&!s.note&&!l.note?fmtTel(l.tel):''].filter(Boolean).join(' · ');
       const cur=b.k==='Call fissata'?bucketOf(l):'';const was=cur&&cur!=='Call fissata';
-      return `<li${was?' class="bpast"':''}><button draggable="true" data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}${was?` <span class="btag">→ ${esc(cur)}</span>`:''}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nel CRM</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div></section>`).join('')}`;
+      return `<li${was?' class="bpast"':''}><button draggable="true" data-id="${esc(l.id)}"><div class="bnm">${esc(l.n)}${valOf(l)?`<span class="vpill">${eur(valOf(l))}</span>`:''}${was?` <span class="btag">→ ${esc(cur)}</span>`:''}</div><div class="bmt">${esc(meta)}</div></button></li>`}).join('')}</ul>${L.length>max?`<div class="bmore">e altri ${L.length-max} nel CRM</div>`:''}`:'<div class="bempty">Nessuno per ora</div>'}</div>`}).join('')}</div></section>`).join('')}`;
 }
 function setView(v){document.body.classList.toggle('vboard',v==='board');document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='board')renderBoard();try{localStorage.setItem(KEY+'-view',v)}catch(e){}window.scrollTo(0,0)}
 document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
