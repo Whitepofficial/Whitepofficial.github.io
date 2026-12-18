@@ -155,6 +155,11 @@ body.vboard #board{display:block}
 .bcol .blist:empty{min-height:40px}
 .blist li.bpast .bnm{color:var(--muted)}.btag{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:4px;white-space:nowrap}
 
+.dealval{margin:18px 0 4px;max-width:520px;border:1px solid var(--line);border-left:4px solid var(--deal);border-radius:12px;background:var(--surface);padding:12px 14px}
+.dealval label{margin:0 0 6px;font-weight:600;color:var(--ink);font-size:14px}
+.dvrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dveur{font:700 20px var(--display);color:var(--deal)}
+.dvrow input{flex:1 1 140px;min-width:0;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--bg);font-size:16px}
+.dvrow .btn{padding:9px 14px;background:var(--deal);border-color:var(--deal);color:#fff}
 .bval{font:600 13px var(--body);color:var(--c);padding:0 16px 10px;margin-top:-4px}
 .bmoney{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 20px}
 .bmoney div{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 16px;flex:1 1 140px;max-width:240px}
@@ -258,6 +263,7 @@ function renderPanel(){
     <a class="btn" href="${wa||'#'}" target="_blank" rel="noopener" aria-disabled="${!wa}">Scrivi su WhatsApp</a>
     <button class="btn" id="next">Prossimo lead</button>
   </div>
+  <div class="dealval"><label for="val">Valore del deal</label><div class="dvrow"><span class="dveur">€</span><input id="val" type="number" inputmode="decimal" min="0" step="50" placeholder="Es. 2000" value="${valOf(l)||''}"><button class="btn primary" id="saveval">Salva valore</button></div></div>
   ${l.bad?'<div class="warn">Il numero sembra sbagliato o incompleto: controllalo prima di chiamare.</div>':''}
   <div class="grid">
     <div>
@@ -279,8 +285,6 @@ function renderPanel(){
       <div class="outs" role="group" aria-label="Esito">${OUTS.map(o=>`<button class="out" data-o="${o}" aria-pressed="${s.out===o}">${o}</button>`).join('')}</div>
       <label for="when">Quando richiamare o data della call</label>
       <input id="when" type="datetime-local" value="${esc(s.when||'')}">
-      <label for="val">Valore del deal (€)</label>
-      <input id="val" type="number" inputmode="decimal" min="0" step="50" placeholder="Es. 2000" value="${valOf(l)||''}">
       <label for="note">Cosa ti ha detto</label>
       <textarea id="note" placeholder="Es. interessato, vuole sentire il socio, richiamare giovedì">${esc(s.note||'')}</textarea>
       <div class="crmrow"><button class="btn primary" id="save">Salva esito</button>${s.out?'<button class="ghost" id="undo">Rimetti in coda</button>':''}<span class="saved" id="savedmsg"></span></div>
@@ -302,6 +306,9 @@ function renderPanel(){
     if(document.body.classList.contains('vboard')){setTimeout(()=>{closeCard();renderBoard();counts()},700);return}
     setTimeout(()=>{if(pick&&filter!=='done'){const nv=visible();const nxt=nv.find(x=>x.id!==l.id);renderList();sel=nxt?nxt.id:null;refresh()}else refresh()},900);
   };
+  $('#saveval').onclick=()=>{const vv=$('#val').value.trim();const o=store[l.id]||{out:'',when:'',note:''};o.val=vv===''?'':+vv;o.at=new Date().toISOString();store[l.id]=o;
+    if(!o.out&&!o.note&&!o.when&&!o.nofix&&o.val==='')delete store[l.id];save();pushSheet(l);toast(vv===''?'Valore tolto':'Valore salvato: '+eur(+vv));if(document.body.classList.contains('vboard'))renderBoard()};
+  $('#val').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#saveval').click()}});
   const u=$('#undo');if(u)u.onclick=()=>{if(store[l.id])store[l.id].out='';save();toast('Rimesso in coda');refresh()};
 }
 function go(d){const v=visible();const i=v.findIndex(x=>x.id===sel);const n=v[Math.min(v.length-1,Math.max(0,i+d))];if(n){sel=n.id;refresh();$('#panel').scrollTop=0}}
