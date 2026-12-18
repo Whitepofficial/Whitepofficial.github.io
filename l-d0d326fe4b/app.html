@@ -159,6 +159,7 @@ body.vboard #board{display:block}
 .dealval{border:1px solid var(--line);border-left:4px solid var(--deal);border-radius:12px;background:var(--surface);padding:8px 12px;flex:0 1 260px}
 .dealval label{margin:0 0 4px!important;font-size:12px!important}
 .dealval .dvrow{flex-wrap:nowrap}
+.dealval.dv2{margin:18px 0 4px;max-width:520px;padding:12px 14px}.dealval.dv2 label{font-size:14px!important;font-weight:600;color:var(--ink)}
 .dvrow input{max-width:130px;font:700 20px var(--display)!important;color:var(--deal)!important}
 .vpill{display:inline-block;font:700 12.5px var(--body);color:var(--deal);background:color-mix(in srgb,var(--deal) 12%,transparent);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:1px;white-space:nowrap}
 .dealval label{margin:0 0 6px;font-weight:600;color:var(--ink);font-size:14px}
@@ -256,7 +257,7 @@ function renderPanel(){
   const wa=l.tel&&!l.bad&&l.tel[0]==='3'?'https://wa.me/39'+l.tel:'';
   p.innerHTML=`<button class="ghost back" id="back">Torna alla coda</button>
   <div class="pos">${pos>=0?`Numero ${pos+1} di ${v.length} in questa vista`:''}</div>
-  <div class="nmrow"><div class="name">${esc(l.n)}</div><div class="dealval"><label for="val">Valore del deal</label><div class="dvrow"><span class="dveur">€</span><input id="val" type="number" inputmode="decimal" min="0" step="50" placeholder="0" value="${valOf(l)||''}"><button class="btn primary" id="saveval">Salva</button></div></div></div>
+  <div class="name">${esc(l.n)}</div>
   <div class="facts"><span>${esc(fmtTel(l.tel))}</span><span class="w w${wIdx(l)}">${esc(l.w)}</span><span>arrivato il ${esc(l.at)}</span><span class="${l.st==='Non risponde'?'stx':''}">${esc(l.st.toLowerCase())}</span>${l.cal?'<span>ha aperto il calendario</span>':''}</div>
   ${l.mail?`<div class="mail" style="margin-top:6px">${esc(l.mail)}</div>`:''}
   <div class="scorebox" aria-label="Punteggio ${l.tot}">
@@ -268,6 +269,7 @@ function renderPanel(){
     <a class="btn" href="${wa||'#'}" target="_blank" rel="noopener" aria-disabled="${!wa}">Scrivi su WhatsApp</a>
     <button class="btn" id="next">Prossimo lead</button>
   </div>
+  <div class="dealval dv2"><label for="val">Valore del deal</label><div class="dvrow"><span class="dveur">€</span><input id="val" type="number" inputmode="decimal" min="0" step="50" placeholder="Es. 2000" value="${valOf(l)||''}"><button class="btn primary" id="saveval">Salva valore</button></div></div>
   ${l.bad?'<div class="warn">Il numero sembra sbagliato o incompleto: controllalo prima di chiamare.</div>':''}
   <div class="grid">
     <div>
@@ -310,9 +312,9 @@ function renderPanel(){
     if(document.body.classList.contains('vboard')){setTimeout(()=>{closeCard();renderBoard();counts()},700);return}
     setTimeout(()=>{if(pick&&filter!=='done'){const nv=visible();const nxt=nv.find(x=>x.id!==l.id);renderList();sel=nxt?nxt.id:null;refresh()}else refresh()},900);
   };
+  $('#val').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#saveval').click()}});
   $('#saveval').onclick=()=>{const vv=$('#val').value.trim();const o=store[l.id]||{out:'',when:'',note:''};o.val=vv===''?'':+vv;o.at=new Date().toISOString();store[l.id]=o;
     if(!o.out&&!o.note&&!o.when&&!o.nofix&&o.val==='')delete store[l.id];save();pushSheet(l);toast(vv===''?'Valore tolto':'Valore salvato: '+eur(+vv));if(document.body.classList.contains('vboard'))renderBoard();else renderList()};
-  $('#val').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#saveval').click()}});
   const u=$('#undo');if(u)u.onclick=()=>{if(store[l.id])store[l.id].out='';save();toast('Rimesso in coda');refresh()};
 }
 function go(d){const v=visible();const i=v.findIndex(x=>x.id===sel);const n=v[Math.min(v.length-1,Math.max(0,i+d))];if(n){sel=n.id;refresh();$('#panel').scrollTop=0}}
