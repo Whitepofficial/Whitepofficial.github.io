@@ -235,6 +235,7 @@ function counts(){
   $('#c-all').textContent=open.length;
   [0,1,2].forEach(i=>$('#c-'+i).textContent=open.filter(l=>wIdx(l)===i).length);
   $('#c-done').textContent=LEADS.length-open.length;
+  try{liveNums()}catch(e){}
 }
 function renderList(){
   const v=visible();counts();
@@ -366,6 +367,15 @@ const fmtWhen=w=>{if(!w)return'';const d=new Date(w);return isNaN(d)?w:d.toLocal
 const SHEETB={'Da fissare':'Da fissare','Call fatta':'Sales test fatto','Sales test fatto':'Sales test fatto','In trattativa':'In trattativa','Non presentato':'Non presentato','Vinta':'Vinta','Persa':'Persa','Da richiamare':'Da richiamare','Non risponde':'Non risponde','Numero falso':'Numero falso'};
 function autoFix(l){const s=store[l.id];return !!(l.cal&&!(s&&(s.out||s.nofix))&&!l.pipe&&!SHEETB[l.st])}
 function bucketOf(l){const s=store[l.id];return s&&s.out?s.out:l.pipe||SHEETB[l.st]||(autoFix(l)?'Da fissare':l.st==='Nuovo'?'Nuovo':'Da chiamare')}
+function liveNums(){const nb=document.querySelector('.nbody');if(!nb)return;
+  const g={};BUCKETS.forEach(b=>g[b.k]=0);ALL.forEach(l=>{const k=bucketOf(l);g[k in g?k:'Da chiamare']++});
+  const ORD=['Nuovo','Da chiamare','Da richiamare','Non risponde','Call fissata','Sales test fatto','In trattativa','Vinta','Persa','Non presentato','Non interessato','Numero falso'];
+  const tot=Math.max(1,...ORD.map(k=>g[k]));
+  const rows=ORD.map(k=>`<li><span>${k}</span><i style="--w:${Math.round(g[k]/tot*100)}%"></i><b>${g[k]}</b></li>`).join('');
+  nb.querySelectorAll('.nb').forEach(b=>{const h=b.querySelector('h3');if(h&&h.textContent==='Per stato')b.innerHTML='<h3>Per stato</h3><ul>'+rows+'</ul>'});
+  const fiss=['Call fissata','Sales test fatto','In trattativa','Vinta','Persa','Non presentato'].reduce((a,k)=>a+g[k],0);
+  const K={'Call fissate (totale)':fiss,'Clienti':g['Vinta'],'Da richiamare':g['Da richiamare']};
+  nb.querySelectorAll('.kp').forEach(k=>{const t=k.querySelector('span').textContent;if(t in K)k.querySelector('b').textContent=K[t]});}
 function renderBoard(){
   const g={};BUCKETS.forEach(b=>g[b.k]=[]);
   ALL.forEach(l=>{const k=bucketOf(l);(g[k]||g['Da chiamare']).push(l)});
@@ -400,6 +410,7 @@ $('#board').addEventListener('dragleave',e=>{const c=e.target.closest('.bcol');i
 $('#board').addEventListener('drop',e=>{const c=e.target.closest('.bcol');if(!c||!dragId)return;e.preventDefault();const id=dragId;dragId=null;endDrag();const l=ALL.find(x=>x.id===id);if(l&&bucketOf(l)!==c.dataset.k)moveLead(id,c.dataset.k)});
 sel=visible()[0]?.id||null;refresh();
 try{if(localStorage.getItem(KEY+'-view')==='board')setView('board')}catch(e){}
+try{liveNums()}catch(e){}
 </script>
 </body>
 </html>
